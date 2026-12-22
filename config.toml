@@ -1,0 +1,27 @@
+[[modules]]
+id = "fsel-app"
+command = "fsel"
+
+[[modules]]
+id = "search-duckduckgo"
+command = "xdg-open https://noai.duckduckgo.com/?q=$(echo $1 | jq -sRr @uri)"
+argument = "required"
+
+[[modules]]
+id = "impala-wifi"
+command = "impala"
+
+[[modules]]
+id = "wiremix-audio"
+command = "wiremix"
+
+[[hooks.concurrent]]
+modules = [ "search-duckduckgo" ]
+command = "foot"
+
+[[hooks.concurrent]]
+modules = [ "fsel-app" ]
+command = "echo Hello"
+
+[bindings]
+gg = "fsel-app"
