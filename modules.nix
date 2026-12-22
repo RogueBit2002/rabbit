@@ -69,13 +69,15 @@
 						};
 					};
 				};
-
-				bindings = lib.mkOption {
-					type = lib.types.attrsOf lib.types.str;
-					default = { };
-				};
 			};
+			bindings = lib.mkOption {
+				type = lib.types.attrsOf lib.types.str;
+				default = { };
+			};
+
 		};
+
+
 	};
 
 	
