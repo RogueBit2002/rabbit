@@ -51,6 +51,7 @@ pub const Module = struct {
     id: []const u8,
     description: ?[] const u8,
     command: []const u8,
+    ctrl_command: ?[]const u8,
     argument: ArgumentType,
 
     // Deinitializing only happens in this file
@@ -88,6 +89,22 @@ pub const HookTiming = enum(u8) {
     concurrent
 };
 
+pub fn getDefaultConfigLocationAlloc(allocator: std.mem.Allocator, environ_map: *std.process.Environ.Map) ![]const u8 {
+    const xdg_config_home = environ_map.get("XDG_CONFIG_HOME");
+    const home = environ_map.get("HOME");
+
+    const config_home = xdg_config_home orelse
+    try std.fmt.allocPrint(allocator, "{s}/.config", .{home orelse return error.HomeNotFound});
+
+    defer if (xdg_config_home == null) allocator.free(config_home);
+
+    return try std.fmt.allocPrint(
+        allocator,
+        "{s}/rabbit/config.toml",
+        .{config_home},
+    );
+}
+
 pub fn fromFile(allocator: std.mem.Allocator, io: std.Io, path: []const u8) (std.mem.Allocator.Error || error{ InvalidConfig })!@This() {
     
     const TomlConfig = struct {
@@ -99,6 +116,7 @@ pub fn fromFile(allocator: std.mem.Allocator, io: std.Io, path: []const u8) (std
             id: []const u8,
             description: ?[]const u8,
             command: []const u8,
+            ctrl_command: ?[]const u8,
             argument: ArgumentType = .none,
         } = &.{},
 
@@ -146,6 +164,7 @@ pub fn fromFile(allocator: std.mem.Allocator, io: std.Io, path: []const u8) (std
             .id = try alloc.dupe(u8, mod.id),
             .description = if (mod.description) |d| try alloc.dupe(u8, d) else null,
             .command = try alloc.dupe(u8, mod.command),
+            .ctrl_command = if (mod.ctrl_command) |c| try alloc.dupe(u8, c) else null,
             .argument = mod.argument,
         };
 
@@ -213,6 +232,7 @@ pub fn merge(allocator: std.mem.Allocator, left: *const @This(), right: *const @
             .id = try alloc.dupe(u8, mod.id),
             .description = if(mod.description) |d| try alloc.dupe(u8, d) else null,
             .command = try alloc.dupe(u8, mod.command),
+            .ctrl_command = if (mod.ctrl_command) |c| try alloc.dupe(u8, c) else null,
             .argument = mod.argument
         };
 
@@ -227,6 +247,7 @@ pub fn merge(allocator: std.mem.Allocator, left: *const @This(), right: *const @
             .id = try alloc.dupe(u8, mod.id),
             .description = if(mod.description) |d| try alloc.dupe(u8, d) else null,
             .command = try alloc.dupe(u8, mod.command),
+            .ctrl_command = if (mod.ctrl_command) |c| try alloc.dupe(u8, c) else null,
             .argument = mod.argument
         };
 
