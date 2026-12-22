@@ -20,7 +20,7 @@
 				};
 			};
 			modules = lib.mkOption {
-				type = lib.types.attrsOf lib.types.submodule {
+				type = lib.types.attrsOf (lib.types.submodule {
 					options = {
 						command = lib.mkOption {
 							type = lib.types.str;
@@ -38,12 +38,12 @@
 							default = "none";
 						};
 					};
-				};
+				});
 			};
 
 			hooks = {
 				pre = lib.mkOption {
-					type = lib.types.listOf lib.types.submodule {
+					type = lib.types.listOf (lib.types.submodule {
 						options = {
 							modules = lib.mkOption {
 								type = lib.types.listOf lib.types.str;
@@ -53,11 +53,11 @@
 								type = lib.types.str;
 							};
 						};
-					};
+					});
 				};
 
 				concurrent = lib.mkOption {
-					type = lib.types.listOf lib.types.submodule {
+					type = lib.types.listOf (lib.types.submodule {
 						options = {
 							modules = lib.mkOption {
 								type = lib.types.listOf lib.types.str;
@@ -67,7 +67,7 @@
 								type = lib.types.str;
 							};
 						};
-					};
+					});
 				};
 			};
 			bindings = lib.mkOption {
