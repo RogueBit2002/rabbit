@@ -25,7 +25,9 @@
 						command = lib.mkOption {
 							type = lib.types.str;
 						};
-
+						description = lib.mkOption {
+							type = lib.types.nullOr lib.types.str;
+						};
 						ctrl_command = lib.mkOption {
 							type = lib.types.nullOr lib.types.str;
 							default = null;
