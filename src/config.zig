@@ -2,6 +2,8 @@ const std = @import("std");
 const toml = @import("toml");
 
 arena: std.heap.ArenaAllocator,
+default_module_hash: ?u64,
+default_ctrl_module_hash: ?u64,
 modules: []const Module,
 bindings: []const Binding,
 hooks: []const Hook,
@@ -36,6 +38,10 @@ pub fn getModuleByPrefix(self: *const @This(), prefix: []const u8) ?*const Modul
         return null;
     };
 
+    return self.getModuleByHash(hash);
+}
+
+pub fn getModuleByHash(self: *const @This(), hash: u64) ?*const Module {
     for(self.modules) |*module| {
         const h = std.hash.XxHash64.hash(0, module.id);
         if(h == hash)
@@ -43,7 +49,6 @@ pub fn getModuleByPrefix(self: *const @This(), prefix: []const u8) ?*const Modul
     }
 
     return null;
-
 
 }
 
@@ -108,9 +113,11 @@ pub fn getDefaultConfigLocationAlloc(allocator: std.mem.Allocator, environ_map: 
 pub fn fromFile(allocator: std.mem.Allocator, io: std.Io, path: []const u8) (std.mem.Allocator.Error || error{ InvalidConfig })!@This() {
     
     const TomlConfig = struct {
-        //general: struct {
+        general: struct {
         //    shell_formula: []const u8 = &.{ "sh", "-c", "{{CMD}}", "sh", "{{ARG}}"},
-        //} = .{ },
+            default_module: ?[]const u8 = null,
+            default_ctrl_module: ?[]const u8 = null
+        } = .{ },
         
         modules: []const struct {
             id: []const u8,
@@ -145,6 +152,8 @@ pub fn fromFile(allocator: std.mem.Allocator, io: std.Io, path: []const u8) (std
 
     defer result.deinit();
 
+    //var default_module: ?[]const u8 = null;
+    //var default_ctrl_module: ?[]const u8 = null;
     var modules: std.ArrayList(Module) = .empty;
     errdefer modules.deinit(alloc);
 
@@ -213,6 +222,8 @@ pub fn fromFile(allocator: std.mem.Allocator, io: std.Io, path: []const u8) (std
         .modules = try modules.toOwnedSlice(alloc),
         .bindings = try bindings.toOwnedSlice(alloc),
         .hooks = try hooks.toOwnedSlice(alloc),
+        .default_module_hash = if(result.value.general.default_module) |mod| std.hash.XxHash64.hash(0, mod) else null,
+        .default_ctrl_module_hash = if(result.value.general.default_ctrl_module) |mod| std.hash.XxHash64.hash(0, mod) else null,
     };
 }
 
@@ -289,8 +300,6 @@ pub fn merge(allocator: std.mem.Allocator, left: *const @This(), right: *const @
             bindings.items[i].deinit(alloc);
             bindings.items[i] = binding;
         } else try bindings.append(alloc, binding);
-
-
     }
 
     // Combine all hooks while duping to claim string ownership
@@ -316,5 +325,8 @@ pub fn merge(allocator: std.mem.Allocator, left: *const @This(), right: *const @
         .modules = try modules.toOwnedSlice(alloc),
         .bindings = try bindings.toOwnedSlice(alloc),
         .hooks = hooks,
+        .default_module_hash =if(right.default_module_hash) |h| h else left.default_module_hash,
+        .default_ctrl_module_hash =if(right.default_ctrl_module_hash) |h| h else left.default_ctrl_module_hash,
+        
     };
 }

@@ -1,3 +1,7 @@
+[general]
+default_module = "fsel-app"
+default_ctrl_module = "fsel-app"
+
 [[modules]]
 id = "fsel-app"
 command = "fsel"
@@ -5,7 +9,6 @@ command = "fsel"
 [[modules]]
 id = "search-duckduckgo"
 command = "xdg-open https://noai.duckduckgo.com/?q=$(echo $1 | jq -sRr @uri) & disown"
-ctrl_command="echo \"Hi!\""
 argument = "required"
 
 [[modules]]

@@ -3,7 +3,7 @@ const Config = @import("config.zig");
 
 
 pub const ExecutionRequest = struct {
-    prefix: []const u8,
+    prefix: ?[]const u8 = null,
     argument: ?[]const u8 = null,
     ctrl: bool = false,
 
@@ -15,7 +15,19 @@ pub const ExecutionRequest = struct {
 
 pub fn execute(allocator: std.mem.Allocator, io: std.Io, config: *const Config, request: *const ExecutionRequest)
     (std.process.ReplaceError || error{ NotFound, MissingArgument })!noreturn {
-    const module = config.getModuleByPrefix(request.prefix) orelse return error.NotFound;
+    
+    const module = blk: {
+        if(request.prefix) |prefix|
+            break :blk config.getModuleByPrefix(prefix) orelse return error.NotFound;
+
+        var mod: ?*const Config.Module = null;
+        if(request.ctrl and config.default_ctrl_module_hash != null)
+            mod = config.getModuleByHash(config.default_ctrl_module_hash.?)
+        else if(!request.ctrl and config.default_module_hash != null)
+            mod = config.getModuleByHash(config.default_module_hash.?);
+
+        break :blk mod orelse return error.NotFound;
+    };
    
     if(module.argument == .required and request.argument == null) return error.MissingArgument;
 

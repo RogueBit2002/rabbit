@@ -12,13 +12,13 @@ const Event = union(enum) {
     winsize: vaxis.Winsize,
 };
 
-fn sliceToRequest(allocator: std.mem.Allocator, slice: []const u8) !?ExecutionRequest {
-    if(slice.len == 0) return null;
+fn sliceToRequest(allocator: std.mem.Allocator, slice: []const u8) !ExecutionRequest {
+    if(slice.len == 0) return .{ };
 
     var index: usize = 0;
     while(index < slice.len and std.ascii.isWhitespace(slice[index])) : (index += 1) { }
 
-    if(slice.len == index) return null;
+    if(slice.len == index) return .{ };
     const prefix_start = index;
     while(index < slice.len and !std.ascii.isWhitespace(slice[index])) : (index += 1) { }
 
@@ -90,7 +90,7 @@ pub fn prompt(allocator: std.mem.Allocator, io: std.Io, environ: *std.process.En
                 if (key.matches('c', .{ .ctrl = true }) or key.matches(vaxis.Key.escape, .{} )) break;
 
                 const enter_with_ctrl = key.matches(vaxis.Key.enter, .{ .ctrl = true });
-                const enter = key.matches(vaxis.Key.enter, .{ .ctrl = true });
+                const enter = key.matches(vaxis.Key.enter, .{ .ctrl = false });
 
                 if (enter or enter_with_ctrl) {
                     const slice = try text_input.toOwnedSlice();
@@ -98,7 +98,8 @@ pub fn prompt(allocator: std.mem.Allocator, io: std.Io, environ: *std.process.En
 
                     var request = try sliceToRequest(allocator, slice);
                     
-                    if(request != null) request.?.ctrl = enter_with_ctrl;
+                    request.ctrl = enter_with_ctrl;
+                    
                     return request;
                 }
                 try text_input.update(.{ .key_press = key });
