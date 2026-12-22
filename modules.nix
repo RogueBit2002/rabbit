@@ -85,9 +85,9 @@
 		format = pkgs.formats.toml { };
 
 		ts = {
-			modules = builtins.map (n: settings.modules.${n} // { id = n; }) (builtins.attrNames settings.modules);
-			general = settings.general;
-			hooks = settings.hooks;
+			#modules = builtins.map (n: settings.modules.${n} // { id = n; }) (builtins.attrNames settings.modules);
+			#general = settings.general;
+			#hooks = settings.hooks;
 			bindings = settings.bindings;
 		};
 		
