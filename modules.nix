@@ -1,0 +1,93 @@
+{ self, ... }: let
+	mkCommonOptions = system: lib: {
+		enable = lib.mkEnableOption "Enable Rabbit";
+
+		package = lib.mkOption {
+			type = lib.types.package;
+			default = self.packages.${system}.rabbit;
+		};
+
+		settings = {
+			modules = lib.mkOption {
+				type = lib.types.attrsOf lib.types.submodule {
+					options = {
+						command = lib.mkOption {
+							type = lib.types.str;
+						};
+
+						ctrl_command = lib.mkOption {
+							type = lib.types.nullOr lib.types.str;
+							default = null;
+						};
+
+						argument = lib.mkOption {
+							type = lib.types.enum [ "none" "optional" "required"];
+							default = "none";
+						};
+					};
+				};
+			};
+
+			hooks = {
+				pre = lib.mkOption {
+					type = lib.types.listOf lib.types.submodule {
+						options = {
+							modules = lib.mkOption {
+								type = lib.types.listOf lib.types.str;
+							};
+
+							command = lib.mkOption {
+								type = lib.types.str;
+							};
+						};
+					};
+				};
+
+				concurrent = lib.mkOption {
+					type = lib.types.listOf lib.types.submodule {
+						options = {
+							modules = lib.mkOption {
+								type = lib.types.listOf lib.types.str;
+							};
+
+							command = lib.mkOption {
+								type = lib.types.str;
+							};
+						};
+					};
+				};
+
+				bindings = lib.mkOption {
+					type = lib.types.attrsOf lib.types.str;
+					default = { };
+				};
+			};
+		};
+	};
+
+	
+	generateSettings = pkgs: settings: let
+		format = pkgs.formats.toml { };
+
+		ts = {
+			modules = builtins.map (n: settings.modules.${n} // { id = n; }) (builtins.attrNames settings.modules);
+			hooks = settings.hooks;
+			bindings = settings.bindings;
+		};
+		
+	in format.generate "rabbit-config.toml" ts;
+	
+in {
+	flake.homeModules.default = self.homeModules.rabbit;
+	flake.homeModules.rabbit = { pkgs, lib, config, ... }: let
+		cfg = config.programs.rabbit;
+	in {
+		options.programs.rabbit = mkCommonOptions pkgs.stdenv.hostPlatform.system lib;
+		
+		config = lib.mkIf cfg.enable {
+			home.packages = [ cfg.package ];
+
+			xdg.configFile."rabbit/config.toml".source = generateSettings pkgs cfg.settings;
+		};
+	};
+}

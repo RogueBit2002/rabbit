@@ -1,10 +1,6 @@
 { ... }: {
-	perSystem = { pkgs, lib, config, ... }: {
-
-		devShells.default = pkgs.mkShell {
-			inputsFrom = [ config.packages.rabbit ];
-		};
-
+	perSystem = { pkgs, lib, config, ... }: {	
+		packages.default = config.packages.rabbit;
 		packages.rabbit = pkgs.callPackage
 			({
 				zig,
@@ -29,5 +25,9 @@
 					cp zig-out/bin/rabbit $out/bin/rabbit
 				'';
 			}) { };
+		
+		devShells.default = pkgs.mkShell {
+			inputsFrom = [ config.packages.rabbit ];
+		};
 	};
 }
