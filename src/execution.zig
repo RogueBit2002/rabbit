@@ -1,7 +1,6 @@
 const std = @import("std");
 const Config = @import("config.zig");
 
-
 pub const ExecutionRequest = struct {
     prefix: ?[]const u8 = null,
     argument: ?[]const u8 = null,
@@ -21,10 +20,11 @@ pub fn execute(allocator: std.mem.Allocator, io: std.Io, config: *const Config, 
             break :blk config.getModuleByPrefix(prefix) orelse return error.NotFound;
 
         var mod: ?*const Config.Module = null;
-        if(request.ctrl and config.default_ctrl_module_hash != null)
-            mod = config.getModuleByHash(config.default_ctrl_module_hash.?)
-        else if(!request.ctrl and config.default_module_hash != null)
-            mod = config.getModuleByHash(config.default_module_hash.?);
+
+        if(request.ctrl and config.default_ctrl_module != null)
+            mod = config.getModule(config.default_ctrl_module.?)
+        else if(!request.ctrl and config.default_module != null)
+            mod = config.getModule(config.default_module.?);
 
         break :blk mod orelse return error.NotFound;
     };
