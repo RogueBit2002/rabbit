@@ -84,10 +84,12 @@
 	
 	generateSettings = pkgs: settings: let
 		format = pkgs.formats.toml { };
-
+		
 		ts = {
 			#modules = builtins.map (n: settings.modules.${n} // { id = n; }) (builtins.attrNames settings.modules);
-			general = settings.general;
+			general = { } 
+				// (if settings.general.default_module != null then { inherit (settings.general) default_module; } else { })
+				// (if settings.general.default_ctrl_module != null then { inherit (settings.general) default_ctrl_module; } else { });
 			#hooks = settings.hooks;
 			bindings = settings.bindings;
 		};
