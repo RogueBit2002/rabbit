@@ -19,6 +19,7 @@
 					default = null;
 				};
 			};
+
 			modules = lib.mkOption {
 				type = lib.types.attrsOf (lib.types.submodule {
 					options = {
@@ -85,7 +86,7 @@
 		ts = {
 			# toml parser can't handle null values, so we have to manuall introduce them
 			modules = builtins.map (n: let
-				full = settings.module.${n} // { id = n; };
+				full = settings.modules.${n} // { id = n; };
 			in if full.description == null
 				then builtins.removeAttrs full [ "description" ]
 				else full
