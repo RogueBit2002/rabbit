@@ -205,7 +205,6 @@ pub fn fromFile(allocator: std.mem.Allocator, io: std.Io, path: []const u8) (std
 }
 
 pub fn merge(allocator: std.mem.Allocator, left: *const @This(), right: *const @This()) std.mem.Allocator.Error!@This() {
-    // TODO: Can be made more efficient. Copy all right <things>, only add left <things> if id not present
 
     var arena: std.heap.ArenaAllocator = .init(allocator);
     var alloc = arena.allocator();
@@ -213,9 +212,25 @@ pub fn merge(allocator: std.mem.Allocator, left: *const @This(), right: *const @
     //Listify everything again
     var modules: std.ArrayList(Module) = .empty;
     errdefer modules.deinit(alloc);
-    
-    // Put in all left modules
-    for(left.modules) |mod| {
+   
+
+    // Put in all right modules
+    for(right.modules) |mod| {
+         // Dupe so we own the module
+        const module: Module = .{
+            .id = mod.id,
+            .description = if(mod.description) |d| try alloc.dupe(u8, d) else null,
+            .command = try alloc.dupe(u8, mod.command),
+            .argument = mod.argument
+        };
+
+        try modules.append(alloc, module);
+    }
+
+    // Only add left modules if ID isn't present yet
+    outer: for(left.modules) |mod| {
+       
+        for(modules.items) |m| if(m.id == mod.id) continue :outer;
         
         // Dupe so we own the module
         const module: Module = .{
@@ -228,32 +243,23 @@ pub fn merge(allocator: std.mem.Allocator, left: *const @This(), right: *const @
         try modules.append(alloc, module);
     }
 
-
-    // Add right modules, and override left if conflicts
-    for(right.modules) |mod| {
-         // Dupe so we own the module
-        const module: Module = .{
-            .id = mod.id,
-            .description = if(mod.description) |d| try alloc.dupe(u8, d) else null,
-            .command = try alloc.dupe(u8, mod.command),
-            .argument = mod.argument
-        };
-
-        const index: ?usize = blk: {
-            for(modules.items, 0..) |em, i| if(module.id == em.id) break :blk i;
-            break :blk null;
-        };
-
-        if(index) |i| {
-            //modules.items[i].deinit(alloc);
-            modules.items[i] = module;
-        } else try modules.append(alloc, module);
-    }
-
     var bindings: std.ArrayList(Binding) = .empty;
     errdefer bindings.deinit(alloc);
 
-    for(left.bindings) |b| {
+
+    for(right.bindings) |b| {
+        const binding: Binding = .{
+            .prefix = try alloc.dupe(u8, b.prefix),
+            .module = b.module
+        };
+        
+        try bindings.append(alloc, binding);
+    }
+
+    outer: for(left.bindings) |b| {
+        
+        for(bindings.items) |ob| if(std.mem.eql(u8,ob.prefix,b.prefix)) continue :outer;
+
         const binding: Binding = .{
             .prefix = try alloc.dupe(u8, b.prefix),
             .module = b.module,
@@ -262,22 +268,7 @@ pub fn merge(allocator: std.mem.Allocator, left: *const @This(), right: *const @
         try bindings.append(alloc, binding);
     }
 
-    for(right.bindings) |b| {
-        const binding: Binding = .{
-            .prefix = try alloc.dupe(u8, b.prefix),
-            .module = b.module
-        };
-        
-        const index: ?usize = blk: {
-            for(bindings.items, 0..) |eb, i| if(std.mem.eql(u8, binding.prefix, eb.prefix)) break :blk i;
-            break :blk null;
-        };
-
-        if(index) |i| {
-            //bindings.items[i].deinit(alloc);
-            bindings.items[i] = binding;
-        } else try bindings.append(alloc, binding);
-    }
+    
 
     // Combine all hooks while duping to claim string ownership
     const hooks = try alloc.alloc(Hook, left.hooks.len + right.hooks.len);
