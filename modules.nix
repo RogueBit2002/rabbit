@@ -92,7 +92,7 @@
 				modules = builtins.foldl' (acc: n: let
 					m = cfg.settings.modules.${n};
 					s = if m.description == null then builtins.removeAttrs m [ "description" ] else m;
-				in acc // { n = s; }) {} (builtins.attrNames cfg.settings.modules);
+				in acc // { ${n} = s; }) {} (builtins.attrNames cfg.settings.modules);
 				general = { } 
 					// (if cfg.settings.general.default_module != null then { inherit (cfg.settings.general) default_module; } else { })
 					// (if cfg.settings.general.default_ctrl_module != null then { inherit (cfg.settings.general) default_ctrl_module; } else { });
