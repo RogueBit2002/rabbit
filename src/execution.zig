@@ -40,9 +40,19 @@ pub fn execute(allocator: std.mem.Allocator, io: std.Io, config: *const Config, 
     const pre_children = try allocator.alloc(?std.process.Child, pre_hooks.len);
     defer allocator.free(pre_children);
 
+    var wcmd = [_][]const u8 {
+        "sh",
+        "-c",
+        "",
+        "sh",
+        if(module.argument == .none) "" else request.argument orelse "",
+        if(request.ctrl) "1" else "0",
+    };
+
     for (pre_hooks, 0..) |hook, i| {
+        wcmd[2] = hook.command;
         const child = std.process.spawn(io, .{
-            .argv = &.{ "sh", "-c", hook.command, "sh", if (module.argument == .none) "" else request.argument orelse "" },
+            .argv = &wcmd,
         }) catch |err| blk: {
             std.debug.print("Problem spawning child {s}\n\t{s}\n", .{ hook.command, @errorName(err) });
             break :blk null;
@@ -56,14 +66,16 @@ pub fn execute(allocator: std.mem.Allocator, io: std.Io, config: *const Config, 
     }
 
     for(concurrent_hooks) |hook| {
+        wcmd[2] = hook.command;
         _ = std.process.spawn(io, .{
-            .argv = &.{ "sh", "-c", hook.command, "sh", if (module.argument == .none) "" else request.argument orelse ""  },
+            .argv = &wcmd,
         }) catch |err| {
             std.debug.print("Problem spawning child {s}\n\t{s}\n", .{ hook.command, @errorName(err) });
         };
     }
 
+    wcmd[2] = module.command;
     return std.process.replace(io, .{
-        .argv = &.{ "sh", "-c", if(module.ctrl_command != null and request.ctrl) module.ctrl_command.? else module.command, "sh", if (module.argument == .none) "" else request.argument orelse "" },
+        .argv = &wcmd,
     });
 }

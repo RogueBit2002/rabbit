@@ -3,28 +3,39 @@
 		packages.default = config.packages.rabbit;
 		packages.rabbit = pkgs.callPackage
 			({
+				lib,
 				zig,
-				stdenv
-			}: stdenv.mkDerivation {
-				name = "rabbit";
+				stdenv,
+			}: stdenv.mkDerivation (finalAttrs: {
+				pname = "rabbit";
 				version = "0.0.1";
 
-				src = ./.;
-				
-				nativeBuildInputs = [ zig ];
+				src = lib.fileset.toSource {
+					root = ./.;
+					fileset = lib.fileset.unions [
+						./src
+						./build.zig
+						./build.zig.zon
+					];
+				};
+						
+				nativeBuildInputs = [ zig.hook ];
 
-				buildPhase = ''
-					export ZIG_GLOBAL_CACHE_DIR=$TMPDIR/zig-cache
-        			export ZIG_LOCAL_CACHE_DIR=$TMPDIR/zig-local-cache
+				zigDeps = zig.fetchDeps {
+					inherit (finalAttrs) pname version src;
+					fetchAll = true;
+					hash = "sha256-CvILlzloWj+VmPP/Hdo4TCk/mj8+lunPhpCUOZVVyKo=";
+				};
 
-					zig build
-				'';
+				# Make dependencies available in Zig's package cache.
+  				postConfigure = ''
+    				ln -s ${finalAttrs.zigDeps} "$ZIG_GLOBAL_CACHE_DIR/p"
+  				'';
 
-				installPhase = ''
-					mkdir -p $out/bin
-					cp zig-out/bin/rabbit $out/bin/rabbit
-				'';
-			}) { };
+				meta = {
+					mainProgram = "rabbit";
+				};
+			})) { };
 		
 		devShells.default = pkgs.mkShell {
 			inputsFrom = [ config.packages.rabbit ];

@@ -56,7 +56,6 @@ pub const Module = struct {
     id: []const u8,
     description: ?[] const u8,
     command: []const u8,
-    ctrl_command: ?[]const u8,
     argument: ArgumentType,
 
     // Deinitializing only happens in this file
@@ -123,7 +122,6 @@ pub fn fromFile(allocator: std.mem.Allocator, io: std.Io, path: []const u8) (std
             id: []const u8,
             description: ?[]const u8,
             command: []const u8,
-            ctrl_command: ?[]const u8,
             argument: ArgumentType = .none,
         } = &.{},
 
@@ -173,7 +171,6 @@ pub fn fromFile(allocator: std.mem.Allocator, io: std.Io, path: []const u8) (std
             .id = try alloc.dupe(u8, mod.id),
             .description = if (mod.description) |d| try alloc.dupe(u8, d) else null,
             .command = try alloc.dupe(u8, mod.command),
-            .ctrl_command = if (mod.ctrl_command) |c| try alloc.dupe(u8, c) else null,
             .argument = mod.argument,
         };
 
@@ -243,7 +240,6 @@ pub fn merge(allocator: std.mem.Allocator, left: *const @This(), right: *const @
             .id = try alloc.dupe(u8, mod.id),
             .description = if(mod.description) |d| try alloc.dupe(u8, d) else null,
             .command = try alloc.dupe(u8, mod.command),
-            .ctrl_command = if (mod.ctrl_command) |c| try alloc.dupe(u8, c) else null,
             .argument = mod.argument
         };
 
@@ -258,7 +254,6 @@ pub fn merge(allocator: std.mem.Allocator, left: *const @This(), right: *const @
             .id = try alloc.dupe(u8, mod.id),
             .description = if(mod.description) |d| try alloc.dupe(u8, d) else null,
             .command = try alloc.dupe(u8, mod.command),
-            .ctrl_command = if (mod.ctrl_command) |c| try alloc.dupe(u8, c) else null,
             .argument = mod.argument
         };
 
