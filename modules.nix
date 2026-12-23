@@ -25,10 +25,8 @@
 						command = lib.mkOption {
 							type = lib.types.str;
 						};
+
 						description = lib.mkOption {
-							type = lib.types.nullOr lib.types.str;
-						};
-						ctrl_command = lib.mkOption {
 							type = lib.types.nullOr lib.types.str;
 							default = null;
 						};
@@ -80,16 +78,28 @@
 
 
 	};
+	
+	removeNulls = lib: value:
+    if builtins.isAttrs value then
+      lib.filterAttrsRecursive
+        (_: v: v != null)
+        (lib.mapAttrs (_: removeNulls) value)
+    else if builtins.isList value then
+      map removeNulls (builtins.filter (v: v != null) value)
+    else
+      value;
 
 	
-	generateSettings = pkgs: settings: let
+	generateSettings = pkgs: lib: settings: let
 		format = pkgs.formats.toml { };
 		
-		ts = {
-			modules = builtins.map (n: settings.modules.${n} // { id = n; }) (builtins.attrNames settings.modules);
-			general = { } 
-				// (if settings.general.default_module != null then { inherit (settings.general) default_module; } else { })
-				// (if settings.general.default_ctrl_module != null then { inherit (settings.general) default_ctrl_module; } else { });
+		ts = removeNulls lib {
+			modules = builtins.map (n: settings.module.${n} // { id = n; }) (builtins.attrNames settings.modules);	
+			# toml parser can't handle null values, so we have to manuall introduce them
+			general = settings.general; # { } 
+				
+				#// (if settings.general.default_module != null then { inherit (settings.general) default_module; } else { })
+				#// (if settings.general.default_ctrl_module != null then { inherit (settings.general) default_ctrl_module; } else { });
 			hooks = settings.hooks;
 			bindings = settings.bindings;
 		};
