@@ -79,27 +79,20 @@
 
 	};
 	
-	removeNulls = lib: value:
-    if builtins.isAttrs value then
-      lib.filterAttrsRecursive
-        (_: v: v != null)
-        (lib.mapAttrs (_: removeNulls) value)
-    else if builtins.isList value then
-      map removeNulls (builtins.filter (v: v != null) value)
-    else
-      value;
-
-	
-	generateSettings = pkgs: lib: settings: let
+	generateSettings = pkgs: settings: let
 		format = pkgs.formats.toml { };
 		
-		ts = removeNulls lib {
-			modules = builtins.map (n: settings.module.${n} // { id = n; }) (builtins.attrNames settings.modules);	
+		ts = {
 			# toml parser can't handle null values, so we have to manuall introduce them
-			general = settings.general; # { } 
-				
-				#// (if settings.general.default_module != null then { inherit (settings.general) default_module; } else { })
-				#// (if settings.general.default_ctrl_module != null then { inherit (settings.general) default_ctrl_module; } else { });
+			modules = builtins.map (n: let
+				full = settings.module.${n} // { id = n; };
+			in if full.description == null
+				then builtins.removeAttrs full [ "description" ]
+				else full
+			) (builtins.attrNames settings.modules);	
+			general = { } 
+				// (if settings.general.default_module != null then { inherit (settings.general) default_module; } else { })
+				// (if settings.general.default_ctrl_module != null then { inherit (settings.general) default_ctrl_module; } else { });
 			hooks = settings.hooks;
 			bindings = settings.bindings;
 		};
