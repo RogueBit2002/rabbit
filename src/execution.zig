@@ -46,7 +46,7 @@ pub fn execute(allocator: std.mem.Allocator, io: std.Io, config: *const Config, 
         "",
         "sh",
         if(module.argument == .none) "" else request.argument orelse "",
-        if(request.ctrl) "1" else "0",
+        if(request.ctrl) "1" else "",
     };
 
     for (pre_hooks, 0..) |hook, i| {
