@@ -113,7 +113,6 @@ pub fn fromFile(allocator: std.mem.Allocator, io: std.Io, path: []const u8) (std
     
     const TomlConfig = struct {
         general: struct {
-        //    shell_formula: []const u8 = &.{ "sh", "-c", "{{CMD}}", "sh", "{{ARG}}"},
             default_module: ?[]const u8 = null,
             default_ctrl_module: ?[]const u8 = null
         } = .{ },
@@ -149,8 +148,6 @@ pub fn fromFile(allocator: std.mem.Allocator, io: std.Io, path: []const u8) (std
 
     defer result.deinit();
 
-    //var default_module: ?[]const u8 = null;
-    //var default_ctrl_module: ?[]const u8 = null;
     var modules: std.ArrayList(Module) = .empty;
     errdefer modules.deinit(alloc);
 

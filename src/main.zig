@@ -11,7 +11,6 @@ const execution = @import("execution.zig");
 pub fn main(init: std.process.Init) !void {
    
     const params = comptime clap.parseParamsComptime(
-        \\-h, --help                ???
         \\-c, --config <str>...     Config to use, allows multiple values. New configs override previous
         \\-d, --use-defconf         Use the default config file (located at $XDG_CONFIG_HOME/rabbit/config.toml)
     );
@@ -36,7 +35,7 @@ pub fn main(init: std.process.Init) !void {
         }
 
         if(param_res.args.config.len == 0) { 
-            break :blk config orelse { std.process.exit(1); };
+            break :blk config orelse return error.InvalidConfig;
         }
 
         for(param_res.args.config) |path| {
@@ -47,8 +46,7 @@ pub fn main(init: std.process.Init) !void {
                 continue;
             }
 
-            const oc = config.?;
-                
+            const oc = config.?; 
             defer c.deinit();
 
             config = Config.merge(init.gpa, &oc, &c) catch continue;
@@ -74,6 +72,7 @@ pub fn main(init: std.process.Init) !void {
         }
     };
 
+    // If we reach this something went wrong during execution
     std.process.exit(1);
 }
 
