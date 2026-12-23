@@ -118,12 +118,11 @@ pub fn fromFile(allocator: std.mem.Allocator, io: std.Io, path: []const u8) (std
             default_ctrl_module: ?[]const u8 = null
         } = .{ },
         
-        modules: []const struct {
-            id: []const u8,
+        modules: ?toml.HashMap(struct {
             description: ?[]const u8,
             command: []const u8,
             argument: ArgumentType = .none,
-        } = &.{},
+        }),
 
         hooks: struct {
             pre: []const struct { modules: []const []const u8, command: []const u8 } = &.{},
@@ -161,24 +160,29 @@ pub fn fromFile(allocator: std.mem.Allocator, io: std.Io, path: []const u8) (std
     var bindings: std.ArrayList(Binding) = .empty;
     errdefer bindings.deinit(alloc);
 
-    for(result.value.modules) |mod| {
-        const index: ?usize = blk: {
-            for(modules.items, 0..) |em, i| if(std.mem.eql(u8, mod.id, em.id)) break :blk i;
-            break :blk null;
-        };
+    if(result.value.modules) |modules_map| {
+        var iter = modules_map.map.keyIterator();
+    
+        while(iter.next()) |id| {
+            const mod = modules_map.map.get(id.*).?;
+            const index: ?usize = blk: {
+                for(modules.items, 0..) |em, i| if(std.mem.eql(u8, id.*, em.id)) break :blk i;
+                break :blk null;
+            };
 
-        const module: Module = .{
-            .id = try alloc.dupe(u8, mod.id),
-            .description = if (mod.description) |d| try alloc.dupe(u8, d) else null,
-            .command = try alloc.dupe(u8, mod.command),
-            .argument = mod.argument,
-        };
+            const module: Module = .{
+                .id = try alloc.dupe(u8, id.*),
+                .description = if (mod.description) |d| try alloc.dupe(u8, d) else null,
+                .command = try alloc.dupe(u8, mod.command),
+                .argument = mod.argument,
+            };
 
-        if(index) |i| {
-            modules.items[i].deinit(alloc);
-            modules.items[i] = module;
-        } else try modules.append(alloc, module);
-    }
+            if(index) |i| {
+                modules.items[i].deinit(alloc);
+                modules.items[i] = module;
+            } else try modules.append(alloc, module);
+        }
+    } 
 
     for(result.value.hooks.pre) |pre| {
         const command = try alloc.dupe(u8, pre.command);

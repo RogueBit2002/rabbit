@@ -89,12 +89,10 @@
 			xdg.configFile."rabbit/config.toml".source = toml.generate "rabbit-config.toml" {
 				
 				# toml parser can't handle null values, so we have to manuall introduce them
-				modules = builtins.map (n: let
-					full = cfg.settings.modules.${n} // { id = n; };
-				in if full.description == null
-					then builtins.removeAttrs full [ "description" ]
-					else full
-				) (builtins.attrNames cfg.settings.modules);	
+				modules = builtins.foldl' (acc: n: let
+					m = cfg.settings.modules.${n};
+					s = if m.description == null then builtins.removeAttrs m [ "description" ] else m;
+				in acc // { n = s; }) {} (builtins.attrNames cfg.settings.modules);
 				general = { } 
 					// (if cfg.settings.general.default_module != null then { inherit (cfg.settings.general) default_module; } else { })
 					// (if cfg.settings.general.default_ctrl_module != null then { inherit (cfg.settings.general) default_ctrl_module; } else { });

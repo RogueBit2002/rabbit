@@ -2,12 +2,10 @@
 default_module = "fsel-app"
 default_ctrl_module = "wifi-manager"
 
-[[modules]]
-id = "fsel-app"
+[modules.fsel-app]
 command = "fsel"
 
-[[modules]]
-id = "web-search"
+[modules.web-search]
 command = """
 query=$(printf "$1" | jq -sRr @uri)
 url=$([ "$2" = 1 ] \\
@@ -19,13 +17,16 @@ xdg-open "$url" & disown
 """
 argument = "required"
 
-[[modules]]
-id = "wifi-manager"
+[modules.wifi-manager]
 command = "impala"
 
-[[modules]]
+[modules.audio-mixer]
 id = "audio-mixer"
 command = "wiremix"
+
+[[hooks.pre]]
+modules = [ "fsel-app" ]
+command = "echo \"Hello from Rabbit!\""
 
 [bindings]
 gg = "web-search"
