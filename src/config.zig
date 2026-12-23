@@ -312,7 +312,7 @@ pub fn merge(allocator: std.mem.Allocator, left: *const @This(), right: *const @
     }
 
     for(right.hooks, 0..) |hook, i| {
-        hooks[right.hooks.len + i] = .{
+        hooks[left.hooks.len + i] = .{
             .timing = hook.timing,
             .command = try alloc.dupe(u8, hook.command),
             .module_hash = hook.module_hash,

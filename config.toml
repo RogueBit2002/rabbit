@@ -29,7 +29,7 @@ modules = [ "fsel-app" ]
 command = "echo \"Hello from Rabbit!\""
 
 [bindings]
-gg = "web-search"
+gg = "fsel-app"
 app = "fsel-app"
 a = "fsel-app"
 wf = "wifi-manager"

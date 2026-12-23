@@ -13,6 +13,7 @@ pub fn main(init: std.process.Init) !void {
     const params = comptime clap.parseParamsComptime(
         \\-h, --help                ???
         \\-c, --config <str>...     Config to use, allows multiple values. New configs override previous
+        \\-d, --use-defconf         Use the default config file (located at $XDG_CONFIG_HOME/rabbit/config.toml)
     );
 
     var param_res = try clap.parse(clap.Help, &params, clap.parsers.default, init.minimal.args, .{
@@ -24,14 +25,20 @@ pub fn main(init: std.process.Init) !void {
 
     // Quick and dirty way to load and merge the config files
     const config = blk: {
-        if(param_res.args.config.len == 0) {
+
+        var config: ?Config = null;
+        if(param_res.args.config.len == 0 or param_res.args.@"use-defconf" > 0) {
             const defaultConfigLocation = try Config.getDefaultConfigLocationAlloc(init.gpa, init.environ_map);
             defer init.gpa.free(defaultConfigLocation);
 
-            break :blk Config.fromFile(init.gpa, init.io, defaultConfigLocation) catch { std.process.exit(1); };
+            config = Config.fromFile(init.gpa, init.io, defaultConfigLocation) catch null;
+
         }
 
-        var config: ?Config = null;
+        if(param_res.args.config.len == 0) { 
+            break :blk config orelse { std.process.exit(1); };
+        }
+
         for(param_res.args.config) |path| {
             const c: Config = Config.fromFile(init.gpa, init.io, path) catch continue;
 
