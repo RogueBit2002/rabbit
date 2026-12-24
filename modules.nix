@@ -82,7 +82,7 @@
 			xdg.configFile."rabbit/config.toml".source = toml.generate "rabbit-config.toml" {
 				
 				# toml parser can't handle null values, so we have to remove them
-				modules = builtins.foldl' (acc: n: let
+				actions = builtins.foldl' (acc: n: let
 					a = cfg.settings.actions.${n};
 					s = if a.description == null then builtins.removeAttrs a [ "description" ] else a;
 				in acc // { ${n} = s; }) {} (builtins.attrNames cfg.settings.actions);
