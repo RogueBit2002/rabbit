@@ -4,9 +4,8 @@ const Io = std.Io;
 const toml = @import("toml");
 const clap = @import("clap");
 
-const tui = @import("tui.zig");
-const Config = @import("config.zig");
-const execution = @import("execution.zig");
+const tui = @import("prompt.zig");
+const Config = @import("app_config.zig");
 
 pub fn main(init: std.process.Init) !void {
    
@@ -26,17 +25,13 @@ pub fn main(init: std.process.Init) !void {
     const config = blk: {
 
         var config: ?Config = null;
-        if(param_res.args.config.len == 0 or param_res.args.@"use-defconf" > 0) {
-            const defaultConfigLocation = try Config.getDefaultConfigLocationAlloc(init.gpa, init.environ_map);
-            defer init.gpa.free(defaultConfigLocation);
+        //if(param_res.args.config.len == 0 or param_res.args.@"use-defconf" > 0) {
+        //    const defaultConfigLocation = try Config.getDefaultConfigLocationAlloc(init.gpa, init.environ_map);
+        //    defer init.gpa.free(defaultConfigLocation);
 
-            config = Config.fromFile(init.gpa, init.io, defaultConfigLocation) catch null;
+        //    config = Config.fromFile(init.gpa, init.io, defaultConfigLocation) catch null;
 
-        }
-
-        if(param_res.args.config.len == 0) { 
-            break :blk config orelse return error.InvalidConfig;
-        }
+        //}
 
         for(param_res.args.config) |path| {
             const c: Config = Config.fromFile(init.gpa, init.io, path) catch continue;
@@ -58,19 +53,22 @@ pub fn main(init: std.process.Init) !void {
 
     defer config.deinit();
     
-    const request = try tui.prompt(init.gpa, init.io, init.environ_map, &config);
-    if(request == null)
-        std.process.exit(0);
+    //_ = try tui.query(u64, init.gpa, init.io, init.environ_map, &.{
+    //    .{ .trigger = "search", .id = 0, .argument = .none }
+    //});
+    //const request = try tui.prompt(init.gpa, init.io, init.environ_map, &config);
+    //if(request == null)
+    //    std.process.exit(0);
 
-    defer request.?.deinit(init.gpa); 
+    //defer request.?.deinit(init.gpa); 
 
-    execution.execute(init.gpa, init.io, &config, &request.?) catch |err| {
-        switch(err) {
-            error.NotFound => { std.debug.print("No module found\n", .{}); },
-            error.MissingArgument => { std.debug.print("Missing argument\n", .{}); },
-            else => { std.debug.print("Unexpected error: {s}\n", .{ @errorName(err) }); }
-        }
-    };
+    //execution.execute(init.gpa, init.io, &config, &request.?) catch |err| {
+    //    switch(err) {
+    //        error.NotFound => { std.debug.print("No module found\n", .{}); },
+    //        error.MissingArgument => { std.debug.print("Missing argument\n", .{}); },
+    //        else => { std.debug.print("Unexpected error: {s}\n", .{ @errorName(err) }); }
+    //    }
+    //};
 
     // If we reach this something went wrong during execution
     std.process.exit(1);

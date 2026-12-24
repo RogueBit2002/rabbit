@@ -69,7 +69,7 @@ pub fn prompt(allocator: std.mem.Allocator, io: std.Io, environ: *std.process.En
 
     // Optionally enter the alternate screen
     try vx.enterAltScreen(writer);
-   
+ 
     // init our text input widget. The text input widget needs an allocator to
     // store the contents of the input
     var text_input = vaxis.widgets.TextInput.init(allocator);

@@ -1,15 +1,14 @@
 [general]
 # Default modules are optional
-default_module = "fsel-app"
-default_ctrl_module = "wifi-manager"
+default_action = "fsel-app"
 
 # Example on optional arguments
-[modules.fsel-app]
+[actions.fsel-app]
 command = "fsel $([ -n \"$1\" ] && echo \"--program $1\")"
 argument = "optional" # default is "none"
 
 # Over engineered example showing how to branch based on ctrl
-[modules.web-search]
+[actions.web-search]
 command = """
 query=$(printf "$1" | jq -sRr @uri)
 url=$([ "$2" = 1 ] \\
@@ -20,10 +19,10 @@ xdg-open "$url" & disown
 """
 argument = "required"
 
-[modules.wifi-manager]
+[actions.wifi-manager]
 command = "impala"
 
-[modules.audio-mixer]
+[actions.audio-mixer]
 command = "wiremix"
 
 # There's also hooks.concurrent which runs alongside the main module's command

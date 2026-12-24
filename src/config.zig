@@ -2,9 +2,8 @@ const std = @import("std");
 const toml = @import("toml");
 
 arena: std.heap.ArenaAllocator,
-default_module: ?ModuleID,
-default_ctrl_module: ?ModuleID,
-modules: []const Module,
+default_action: ?ActionID,
+actions: []const Action,
 bindings: []const Binding,
 hooks: []const Hook,
 
@@ -12,41 +11,7 @@ pub fn deinit(self: *const @This()) void {
    self.arena.deinit();
 }
 
-pub fn getHooksForModule(self: *const @This(), allocator: std.mem.Allocator, id: ModuleID, timing: ?HookTiming) std.mem.Allocator.Error![]*const Hook {
-    var list: std.ArrayList(*const Hook) = .empty;
-    errdefer list.deinit(allocator);
-
-    for(0..self.hooks.len) |i| {
-        if(self.hooks[i].module == id and (timing == null or timing.? == self.hooks[i].timing))
-            try list.append(allocator, &self.hooks[i]);
-    }
-
-    return try list.toOwnedSlice(allocator);
-}
-
-pub fn getModuleByPrefix(self: *const @This(), prefix: []const u8) ?*const Module {
-    const id = blk: {
-        for(self.bindings) |binding| {
-            if(std.mem.eql(u8, prefix, binding.prefix))
-                break :blk binding.module;
-        }
-
-        return null;
-    };
-
-    return self.getModule(id);
-}
-
-pub fn getModule(self: *const @This(), id: ModuleID) ?*const Module {
-    for(self.modules) |*module| {
-        if(module.id == id)
-            return module;
-    }
-
-    return null;
-}
-
-pub const ModuleID = packed struct(u64) {
+pub const ActionID = packed struct(u64) {
     _: u64,
 
     pub fn fromName(name: []const u8) @This() {
@@ -54,8 +19,8 @@ pub const ModuleID = packed struct(u64) {
     }
 };
 
-pub const Module = struct {
-    id: ModuleID,
+pub const Action = struct {
+    id: ActionID,
     description: ?[] const u8,
     command: []const u8,
     argument: ArgumentType,
@@ -69,12 +34,12 @@ pub const ArgumentType = enum {
 
 pub const Binding = struct {
     prefix: []const u8,
-    module: ModuleID,
+    action: ActionID,
 };
 
 pub const Hook = struct {
     timing: HookTiming,
-    module: ModuleID,
+    action: ActionID,
     command: []const u8
 };
 
