@@ -2,84 +2,68 @@ const std = @import("std");
 const toml = @import("toml");
 
 arena: std.heap.ArenaAllocator,
-default_action: ?ActionID,
+default_action: ?[]const u8,
 actions: []const Action,
 bindings: []const Binding,
 hooks: []const Hook,
 
-pub fn deinit(self: *const @This()) void {
-   self.arena.deinit();
-}
-
-pub const ActionID = packed struct(u64) {
-    _: u64,
-
-    pub fn fromName(name: []const u8) @This() {
-        return @fromBackingInt(std.hash.XxHash64.hash(0, name));
-    }
-};
-
 pub const Action = struct {
-    id: ActionID,
-    description: ?[] const u8,
+    id: []const u8,
     command: []const u8,
-    argument: ArgumentType,
+    description: ?[]const u8,
+    argument: ArgumentRequirement,
 };
 
-pub const ArgumentType = enum {
+pub const Binding = struct {
+    action: []const u8,
+    sequence: []const u8,
+};
+
+pub const ArgumentRequirement = enum(u8) {
     none,
     optional,
     required,
 };
 
-pub const Binding = struct {
-    prefix: []const u8,
-    action: ActionID,
+pub const Hook = union(enum) {
+    pre: struct {
+        command: []const u8,
+        action: []const u8,
+        required: bool,
+    },
+    concurrent: struct {
+        command: []const u8,
+        action: []const u8
+    },
 };
 
-pub const Hook = struct {
-    timing: HookTiming,
-    action: ActionID,
-    command: []const u8
-};
-
-pub const HookTiming = enum(u8) {
-    pre,
-    concurrent
-};
-
-pub fn getDefaultConfigLocationAlloc(allocator: std.mem.Allocator, environ_map: *std.process.Environ.Map) ![]const u8 {
-    const xdg_config_home = environ_map.get("XDG_CONFIG_HOME");
-    const home = environ_map.get("HOME");
-
-    const config_home = xdg_config_home orelse
-    try std.fmt.allocPrint(allocator, "{s}/.config", .{home orelse return error.HomeNotFound});
-
-    defer if (xdg_config_home == null) allocator.free(config_home);
-
-    return try std.fmt.allocPrint(
-        allocator,
-        "{s}/rabbit/config.toml",
-        .{config_home},
-    );
+pub fn deinit(self: *const @This()) void {
+   self.arena.deinit();
 }
+
 
 pub fn fromFile(allocator: std.mem.Allocator, io: std.Io, path: []const u8) (std.mem.Allocator.Error || error{ InvalidConfig })!@This() { 
     const TomlConfig = struct {
         general: struct {
-            default_module: ?[]const u8 = null,
-            default_ctrl_module: ?[]const u8 = null
+            default_action: ?[]const u8 = null,
         } = .{ },
         
-        modules: ?toml.HashMap(struct {
+        actions: ?toml.HashMap(struct {
             description: ?[]const u8,
             command: []const u8,
-            argument: ArgumentType = .none,
+            argument: ArgumentRequirement = .none,
         }),
 
         hooks: struct {
-            pre: []const struct { modules: []const []const u8, command: []const u8 } = &.{},
-            concurrent: []const struct { modules: []const []const u8, command: []const u8} = &.{},
+            pre: []const struct {
+                actions: []const []const u8,
+                command: []const u8,
+                required: bool = false,
+            } = &.{},
+            concurrent: []const struct {
+                actions: []const []const u8,
+                command: []const u8
+            } = &.{},
         } = .{},
 
         bindings: ?toml.HashMap([]const u8),
@@ -102,8 +86,8 @@ pub fn fromFile(allocator: std.mem.Allocator, io: std.Io, path: []const u8) (std
 
     defer result.deinit();
 
-    var modules: std.ArrayList(Module) = .empty;
-    errdefer modules.deinit(alloc);
+    var actions: std.ArrayList(Action) = .empty;
+    errdefer actions.deinit(alloc);
 
     var hooks: std.ArrayList(Hook) = .empty;
     errdefer hooks.deinit(alloc);
@@ -111,101 +95,108 @@ pub fn fromFile(allocator: std.mem.Allocator, io: std.Io, path: []const u8) (std
     var bindings: std.ArrayList(Binding) = .empty;
     errdefer bindings.deinit(alloc);
 
-    if(result.value.modules) |modules_map| {
-        var iter = modules_map.map.keyIterator();
+    if(result.value.actions) |action_map| {
+        var iter = action_map.map.keyIterator();
     
         while(iter.next()) |id| {
-            const mod = modules_map.map.get(id.*).?;
+            const mod = action_map.map.get(id.*).?;
 
-            const module: Module = .{
-                .id = ModuleID.fromName(id.*),
+            const action: Action = .{
+                .id = try alloc.dupe(u8, id.*),
                 .description = if (mod.description) |d| try alloc.dupe(u8, d) else null,
                 .command = try alloc.dupe(u8, mod.command),
                 .argument = mod.argument,
             };
 
-            try modules.append(alloc, module);
+            try actions.append(alloc, action);
         }
     } 
 
     for(result.value.hooks.pre) |pre| {
         const command = try alloc.dupe(u8, pre.command);
-        for(pre.modules) |module_id| {
-            try hooks.append(alloc, .{
-                .module = ModuleID.fromName(module_id),
-                .command = command,
-                .timing = .pre
-            });
-        }
-    }
+        for(pre.actions) |action| {
+            const hook: Hook = .{
+                .pre = .{
+                    .command = command,
+                    .action = try alloc.dupe(u8, action),
+                    .required = pre.required,
+                }
+            };
 
+            try hooks.append(alloc, hook);
+        }   
+    }
+    
     for(result.value.hooks.concurrent) |conc| {
         const command = try alloc.dupe(u8, conc.command);
-        for(conc.modules) |module_id| {
-            try hooks.append(alloc, .{
-                .module = ModuleID.fromName(module_id),
-                .command = command,
-                .timing = .concurrent
-            });
-        }
+        for(conc.actions) |action| {
+            const hook: Hook = .{
+                .concurrent = .{
+                    .command = command,
+                    .action = try alloc.dupe(u8, action),
+                }
+            };
+
+            try hooks.append(alloc, hook);
+        }   
     }
 
+    //TODO: Maybe validate sequence?
     if(result.value.bindings) |b| {
         var binding_iter = b.map.keyIterator();
     
         while(binding_iter.next()) |key| {
-            const prefix = try alloc.dupe(u8, key.*);
-            try bindings.append(alloc, .{ .prefix = prefix, .module = ModuleID.fromName(b.map.get(key.*).?)});
+            try bindings.append(alloc, .{
+                .sequence = try alloc.dupe(u8, key.*),
+                .action = try alloc.dupe(u8, b.map.get(key.*).?)
+            });
         }
     }
     
     return .{
         .arena = arena,
-        .modules = try modules.toOwnedSlice(alloc),
+        .actions = try actions.toOwnedSlice(alloc),
         .bindings = try bindings.toOwnedSlice(alloc),
         .hooks = try hooks.toOwnedSlice(alloc),
-        .default_module = if(result.value.general.default_module) |mod| ModuleID.fromName(mod) else null,
-        .default_ctrl_module = if(result.value.general.default_ctrl_module) |mod| ModuleID.fromName(mod) else null,
+        .default_action = if(result.value.general.default_action) |action| try alloc.dupe(u8, action) else null,
     };
 }
 
-pub fn merge(allocator: std.mem.Allocator, left: *const @This(), right: *const @This()) std.mem.Allocator.Error!@This() {
-
+pub fn merge(allocator: std.mem.Allocator, left: *const @This(), right: *const @This()) !@This() {
     var arena: std.heap.ArenaAllocator = .init(allocator);
     var alloc = arena.allocator();
 
     //Listify everything again
-    var modules: std.ArrayList(Module) = .empty;
-    errdefer modules.deinit(alloc);
+    var actions: std.ArrayList(Action) = .empty;
+    errdefer actions.deinit(alloc);
    
-
     // Put in all right modules
-    for(right.modules) |mod| {
+    for(right.actions) |a| {
          // Dupe so we own the module
-        const module: Module = .{
-            .id = mod.id,
-            .description = if(mod.description) |d| try alloc.dupe(u8, d) else null,
-            .command = try alloc.dupe(u8, mod.command),
-            .argument = mod.argument
+        const action: Action = .{
+            .id = try alloc.dupe(u8, a.id),
+            .description = if(a.description) |d| try alloc.dupe(u8, d) else null,
+            .command = try alloc.dupe(u8, a.command),
+            .argument = a.argument
         };
 
-        try modules.append(alloc, module);
+        try actions.append(alloc, action);
     }
 
-    // Only add left modules if ID isn't present yet
-    outer: for(left.modules) |mod| {
+    // Only add left actions if ID isn't present yet
+    outer: for(left.actions) |a| {
        
-        for(modules.items) |m| if(m.id == mod.id) continue :outer;
+        for(actions.items) |a2| if(std.mem.eql(u8, a2.id, a.id)) continue :outer;
         
         // Dupe so we own the module
-        const module: Module = .{
-            .id = mod.id,
-            .description = if(mod.description) |d| try alloc.dupe(u8, d) else null,
-            .command = try alloc.dupe(u8, mod.command),
-            .argument = mod.argument
+        const action: Action = .{
+            .id = try alloc.dupe(u8, a.id),
+            .description = if(a.description) |d| try alloc.dupe(u8, d) else null,
+            .command = try alloc.dupe(u8, a.command),
+            .argument = a.argument
         };
 
-        try modules.append(alloc, module);
+        try actions.append(alloc, action);
     }
 
     var bindings: std.ArrayList(Binding) = .empty;
@@ -214,8 +205,8 @@ pub fn merge(allocator: std.mem.Allocator, left: *const @This(), right: *const @
 
     for(right.bindings) |b| {
         const binding: Binding = .{
-            .prefix = try alloc.dupe(u8, b.prefix),
-            .module = b.module
+            .sequence = try alloc.dupe(u8, b.sequence),
+            .action = try alloc.dupe(u8, b.action),
         };
         
         try bindings.append(alloc, binding);
@@ -223,11 +214,11 @@ pub fn merge(allocator: std.mem.Allocator, left: *const @This(), right: *const @
 
     outer: for(left.bindings) |b| {
         
-        for(bindings.items) |ob| if(std.mem.eql(u8,ob.prefix,b.prefix)) continue :outer;
+        for(bindings.items) |ob| if(std.mem.eql(u8,ob.sequence,b.sequence)) continue :outer;
 
         const binding: Binding = .{
-            .prefix = try alloc.dupe(u8, b.prefix),
-            .module = b.module,
+            .sequence = try alloc.dupe(u8, b.sequence),
+            .action = try alloc.dupe(u8, b.action),
         };
 
         try bindings.append(alloc, binding);
@@ -238,28 +229,48 @@ pub fn merge(allocator: std.mem.Allocator, left: *const @This(), right: *const @
     // Combine all hooks while duping to claim string ownership
     const hooks = try alloc.alloc(Hook, left.hooks.len + right.hooks.len);
     for(left.hooks, 0..) |hook, i| {
-        hooks[i] = .{
-            .timing = hook.timing,
-            .command = try alloc.dupe(u8, hook.command),
-            .module = hook.module,
+        const h: Hook = switch(hook) {
+            .pre => |pre| .{
+                .pre = .{
+                    .command = try alloc.dupe(u8, pre.command),
+                    .action = try alloc.dupe(u8, pre.action),
+                    .required = pre.required,
+                }
+            },
+            .concurrent => |conc| .{
+                .concurrent = .{
+                    .command = try alloc.dupe(u8, conc.command),
+                    .action = try alloc.dupe(u8, conc.action),
+                }
+            },
         };
+        hooks[i] = h;
     }
-
     for(right.hooks, 0..) |hook, i| {
-        hooks[left.hooks.len + i] = .{
-            .timing = hook.timing,
-            .command = try alloc.dupe(u8, hook.command),
-            .module= hook.module,
+        const h: Hook = switch(hook) {
+            .pre => |pre| .{
+                .pre = .{
+                    .command = try alloc.dupe(u8, pre.command),
+                    .action = try alloc.dupe(u8, pre.action),
+                    .required = pre.required,
+                }
+            },
+            .concurrent => |conc| .{
+                .concurrent = .{
+                    .command = try alloc.dupe(u8, conc.command),
+                    .action = try alloc.dupe(u8, conc.action),
+                }
+            },
         };
+        hooks[left.hooks.len + i] = h;
     }
 
     return .{
         .arena = arena,
-        .modules = try modules.toOwnedSlice(alloc),
+        .actions = try actions.toOwnedSlice(alloc),
         .bindings = try bindings.toOwnedSlice(alloc),
         .hooks = hooks,
-        .default_module = if(right.default_module) |h| h else left.default_module,
-        .default_ctrl_module =if(right.default_ctrl_module) |h| h else left.default_ctrl_module,
+        .default_action = if((right.default_action) orelse left.default_action) |m| try alloc.dupe(u8, m) else null,
         
     };
 }

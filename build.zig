@@ -7,27 +7,18 @@ pub fn build(b: *std.Build) void {
 
     const toml_mod = b.dependency("toml", .{ }).module("toml");
     const clap_mod = b.dependency("clap", .{ }).module("clap");
-    const vaxis_mod = b.dependency("vaxis", .{ }).module("vaxis");
-
-    const rabbit_tui_mod = b.createModule(.{
-        .root_source_file = b.path("src/tui/root.zig"),
-        .target = target,
-        .optimize = optimize,
-        .imports = &.{
-            .{ .name = "vaxis", .module = vaxis_mod }
-        }
-    });
+    const ergoop_mod = b.dependency("ergoop", .{ }).module("ergoop");
 
     const exe = b.addExecutable(.{
         .name = "rabbit",
         .root_module = b.createModule(.{
-            .root_source_file = b.path("src/app/main.zig"),
+            .root_source_file = b.path("src/main.zig"),
             .target = target,
             .optimize = optimize,
             .imports = &.{
                 .{ .name = "toml", .module = toml_mod },
                 .{ .name = "clap", .module = clap_mod },
-                .{ .name = "rabbit_tui", .module = rabbit_tui_mod },
+                .{ .name = "ergoop", .module = ergoop_mod },
             },
         }),
     });

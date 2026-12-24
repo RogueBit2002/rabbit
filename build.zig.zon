@@ -1,7 +1,7 @@
 .{
     .name = .rabbit,
     .version = "0.1.0",
-    .fingerprint = 0x6a511699294c8fbc, 
+    .fingerprint = 0x6a511699294c8fbc,
     .minimum_zig_version = "0.17.1",
     .dependencies = .{
         .toml = .{
@@ -12,9 +12,9 @@
             .url = "git+https://github.com/Hejsil/zig-clap?ref=0.13.0#16536116d63546662a96e7b8d6111334704206dc",
             .hash = "clap-0.13.0-oBajB4XpAQDFFwkiIozDJLhwuw9fNbXmKCDt9auWzzWr",
         },
-        .vaxis = .{
-            .url = "git+https://github.com/rockorager/libvaxis.git#f1fed1a204f6f649cfca331728661f669532521d",
-            .hash = "vaxis-0.6.0-BWNV_ERmEwCQg6lDnKUXL9r2bbaMITn2MyLXVRbwXnY1",
+        .ergoop = .{
+            .url = "git+https://github.com/RogueBit2002/ergoop#ef33235ba4de83725ad7eea675d49cb81c566f52",
+            .hash = "ergoop-0.0.0-OPkM_bgoAACScodth-OGwJLd2NuKeRScoCvObuKLv3mr",
         },
     },
     .paths = .{
