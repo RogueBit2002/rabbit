@@ -1,19 +1,7 @@
 # Example on optional arguments
 [actions.fsel-app]
 command = "fsel $([ -n \"$1\" ] && echo \"--program $1\")"
-argument = "optional" # default is "none"
-
-# Over engineered example showing how to branch based on ctrl
-[actions.web-search]
-command = """
-query=$(printf "$1" | jq -sRr @uri)
-url=$([ "$2" = 1 ] \\
-	&& printf https://google.com/search?q=${query} \\
-	|| printf https://noai.duckduckgo.com/?q=${query})
-
-xdg-open "$url" & disown
-"""
-argument = "required"
+argument = "optional" # default is "none", third option is "required"
 
 [actions.wifi-manager]
 command = "impala"
@@ -21,14 +9,18 @@ command = "impala"
 [actions.audio-mixer]
 command = "wiremix"
 
-# There's also hooks.concurrent which runs alongside the main module's command
+# There's also hooks.concurrent which runs alongside the main action's command
 [[hooks.pre]]
 actions = [ "fsel-app" ]
 command = "echo \"Hello from Rabbit!\""
+# required = true # Prevents action from running if the "pre" (not "concurrent") hook fails.
+
+[[hooks.concurrent]]
+actions = [ "fsel-app" ]
+command = "kitty"
 
 [bindings]
-gg = "web-search"
 app = "fsel-app"
 wf = "wifi-manager"
 am = "audio-mixer"
-fake = "fake"
+fake = "this-gets-ignored"

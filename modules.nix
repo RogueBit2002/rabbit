@@ -14,7 +14,7 @@
 			};
 
 			settings = {
-				modules = lib.mkOption {
+				actions = lib.mkOption {
 					type = lib.types.attrsOf (lib.types.submodule {
 						options = {
 							command = lib.mkOption {
@@ -33,17 +33,22 @@
 						};
 					});
 				};
-
+		
 				hooks = {
 					pre = lib.mkOption {
 						type = lib.types.listOf (lib.types.submodule {
 							options = {
-								modules = lib.mkOption {
+								actions = lib.mkOption {
 									type = lib.types.listOf lib.types.str;
 								};
 
 								command = lib.mkOption {
 									type = lib.types.str;
+								};
+
+								required = lib.mkOption {
+									type = lib.types.bool;
+									default = false;
 								};
 							};
 						});
@@ -52,7 +57,7 @@
 					concurrent = lib.mkOption {
 						type = lib.types.listOf (lib.types.submodule {
 							options = {
-								modules = lib.mkOption {
+								actions = lib.mkOption {
 									type = lib.types.listOf lib.types.str;
 								};
 
@@ -78,13 +83,9 @@
 				
 				# toml parser can't handle null values, so we have to remove them
 				modules = builtins.foldl' (acc: n: let
-					m = cfg.settings.modules.${n};
-					s = if m.description == null then builtins.removeAttrs m [ "description" ] else m;
-				in acc // { ${n} = s; }) {} (builtins.attrNames cfg.settings.modules);
-				general = { } 
-					// (if cfg.settings.general.default_module != null then { inherit (cfg.settings.general) default_module; } else { })
-					// (if cfg.settings.general.default_ctrl_module != null then { inherit (cfg.settings.general) default_ctrl_module; } else { });
-				
+					a = cfg.settings.actions.${n};
+					s = if a.description == null then builtins.removeAttrs a [ "description" ] else a;
+				in acc // { ${n} = s; }) {} (builtins.attrNames cfg.settings.actions);
 				inherit (cfg.settings) hooks bindings;
 			};
 		};
