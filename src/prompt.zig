@@ -23,12 +23,6 @@ pub fn Entry(comptime T: type) type {
     };
 }
 
-const TUI_Event = union(enum) {
-    key_press: vaxis.Key,
-    mouse: vaxis.Mouse,
-    winsize: vaxis.Winsize,
-    paste: []const u8,
-};
 
 pub fn query(comptime T: type, allocator: std.mem.Allocator, io: std.Io, environ: *std.process.Environ.Map, entries: []const Entry(T)) !?ExecutionRequest(T) {
     var buffer: [1024]u8 = undefined;

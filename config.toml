@@ -27,12 +27,11 @@ command = "wiremix"
 
 # There's also hooks.concurrent which runs alongside the main module's command
 [[hooks.pre]]
-modules = [ "fsel-app" ]
+actions = [ "fsel-app" ]
 command = "echo \"Hello from Rabbit!\""
 
 [bindings]
 gg = "web-search"
 app = "fsel-app"
-a = "fsel-app"
 wf = "wifi-manager"
 am = "audio-mixer"
