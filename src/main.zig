@@ -6,13 +6,7 @@ const ergoop = @import("ergoop");
 
 const Config = @import("config.zig");
 
-const ActionID = packed struct(u64) {
-    _: u64,
 
-    pub fn create(slice: []const u8) @This() {
-        return @fromBackingInt(std.hash.XxHash64.hash(0, slice));
-    }
-};
 pub fn main(init: std.process.Init) !void {
    
     const params = comptime clap.parseParamsComptime(
@@ -57,37 +51,32 @@ pub fn main(init: std.process.Init) !void {
 
     defer config.deinit();
 
-    const operations: []ergoop.Operation([]const u8) = try init.gpa.alloc(ergoop.Operation([]const u8), config.bindings.len);
-    defer init.gpa.free(operations);
-
     var operations_list: std.ArrayList(ergoop.Operation([]const u8)) = .empty;
     defer operations_list.deinit(init.gpa);
+    const operations: []ergoop.Operation(Config.ActionID) = try init.gpa.alloc(ergoop.Operation(Config.ActionID), config.bindings.len);
+    defer init.gpa.free(operations);
 
-    outer: for(config.bindings, 0..) |b, i| {
+    var operation_count: usize = 0;
+    outer: for(config.bindings) |b| {
         
         const action = blk: {
-            for(config.actions) |*action| {
-                if(std.mem.eql(u8, action.id, b.action))
+            for(config.actions) |*action|
+                if(action.id == b.action)
                     break :blk action;
-            }
 
             continue :outer;
         };
-
-        const op = ergoop.Operation([]const u8) {
-            .handle =b.action,
+        
+        operations[operation_count] = .{
+            .handle = b.action,
             .sequence = b.sequence,
-            .argument = switch(action.argument) {
-                .none => .none,
-                .optional => .optional,
-                .required => .required,
-            }
+            .argument = action.argument
         };
-
-        operations[i] = op;
+        operation_count += 1;
     }
-
-    const result = try ergoop.query([]const u8, init.gpa, init.io, init.environ_map, operations); 
+     
+    const real_operations = operations[0..operation_count];
+    const result = try ergoop.query(Config.ActionID, init.gpa, init.io, init.environ_map, real_operations); 
     defer if(result) |r| r.deinit(init.gpa);
 
     if(result) |r|
@@ -124,12 +113,11 @@ pub fn getDefaultConfigLocationAlloc(allocator: std.mem.Allocator, environ_map: 
 }
 
 
-pub fn execute(allocator: std.mem.Allocator, io: std.Io, config: *const Config, action_id: []const u8, argument: ?[]const u8) !noreturn {
-    _ = allocator;
+pub fn execute(allocator: std.mem.Allocator, io: std.Io, config: *const Config, action_id: Config.ActionID, argument: ?[]const u8) !noreturn {
     const action = blk: {
         
         for(config.actions) |*action|
-            if(std.mem.eql(u8, action_id, action.id))
+            if(action_id == action.id)
                 break :blk action;
         
             return error.NotFound;
@@ -137,14 +125,28 @@ pub fn execute(allocator: std.mem.Allocator, io: std.Io, config: *const Config, 
    
     if(action.argument == .required and argument == null) return error.MissingArgument;
 
-    //const pre_hooks = try config.getHooksForModule(allocator, action.id, .pre);
-    //defer allocator.free(pre_hooks);
 
-    //const concurrent_hooks = try config.getHooksForModule(allocator, action.id, .concurrent);
-    //defer allocator.free(concurrent_hooks);
+    var pre_hooks_list: std.ArrayList(usize) = .empty;
+    errdefer pre_hooks_list.deinit(allocator);
+    
+    var conc_hooks_list: std.ArrayList(usize) = .empty;
+    errdefer conc_hooks_list.deinit(allocator);
 
-    //const pre_children = try allocator.alloc(?std.process.Child, pre_hooks.len);
-    //defer allocator.free(pre_children);
+
+    for(config.hooks, 0..) |h, i| {
+        switch(h) {
+            .pre => |pre| if(action_id == pre.action) try pre_hooks_list.append(allocator, i),
+            .concurrent => |conc| if(action_id == conc.action) try conc_hooks_list.append(allocator, i),
+        }
+    }
+
+    const pre_hooks = try pre_hooks_list.toOwnedSlice(allocator);
+    defer allocator.free(pre_hooks);
+    const conc_hooks = try conc_hooks_list.toOwnedSlice(allocator);
+    defer allocator.free(conc_hooks);
+    
+    const pre_children = try allocator.alloc(?std.process.Child, pre_hooks.len);
+    defer allocator.free(pre_children);
 
     var wcmd = [_][]const u8 {
         "sh",
@@ -154,30 +156,29 @@ pub fn execute(allocator: std.mem.Allocator, io: std.Io, config: *const Config, 
         if(action.argument == .none) "" else argument orelse "",
     };
 
-    //for (pre_hooks, 0..) |hook, i| {
-    //    wcmd[2] = hook.command;
-    //    const child = std.process.spawn(io, .{
-    //        .argv = &wcmd,
-    //    }) catch |err| blk: {
-    //        std.debug.print("Problem spawning child {s}\n\t{s}\n", .{ hook.command, @errorName(err) });
-    //        break :blk null;
-    //    };
+    for (pre_hooks, 0..) |index, i| {
+        wcmd[2] = config.hooks[index].pre.command;
+        const child = std.process.spawn(io, .{
+            .argv = &wcmd,
+        }) catch |err| blk: {
+            std.debug.print("Problem spawning child {s}\n\t{s}\n", .{ wcmd[2], @errorName(err) });
+            break :blk null;
+        };
 
-    //    pre_children[i] = child;
-    //}
+        pre_children[i] = child;
+    }
 
-    //for(pre_children) |*child| {
-    //    if(child.*) |_| _ = try child.*.?.wait(io);
-    //}
+    for(pre_children) |*child|
+        _ = if(child.*) |_| try child.*.?.wait(io);
 
-    //for(concurrent_hooks) |hook| {
-    //    wcmd[2] = hook.command;
-    //    _ = std.process.spawn(io, .{
-    //        .argv = &wcmd,
-    //    }) catch |err| {
-    //        std.debug.print("Problem spawning child {s}\n\t{s}\n", .{ hook.command, @errorName(err) });
-    //    };
-    //}
+    for(conc_hooks) |index| {
+        wcmd[2] = config.hooks[index].concurrent.command;
+        _ = std.process.spawn(io, .{
+            .argv = &wcmd,
+        }) catch |err| {
+            std.debug.print("Problem spawning child {s}\n\t{s}\n", .{ wcmd[2], @errorName(err) });
+        };
+    }
 
     wcmd[2] = action.command;
     return std.process.replace(io, .{

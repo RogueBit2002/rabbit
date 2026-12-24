@@ -1,39 +1,41 @@
 const std = @import("std");
 const toml = @import("toml");
+const ergoop = @import("ergoop");
 
 arena: std.heap.ArenaAllocator,
-default_action: ?[]const u8,
 actions: []const Action,
 bindings: []const Binding,
 hooks: []const Hook,
 
+pub const ActionID = packed struct(u64) {
+    _: u64,
+
+    pub fn fromName(slice: []const u8) @This() {
+        return @fromBackingInt(std.hash.XxHash64.hash(0, slice));
+    }
+};
+
 pub const Action = struct {
-    id: []const u8,
+    id: ActionID,
     command: []const u8,
     description: ?[]const u8,
-    argument: ArgumentRequirement,
+    argument: ergoop.ArgumentRequirement,
 };
 
 pub const Binding = struct {
-    action: []const u8,
+    action: ActionID,
     sequence: []const u8,
-};
-
-pub const ArgumentRequirement = enum(u8) {
-    none,
-    optional,
-    required,
 };
 
 pub const Hook = union(enum) {
     pre: struct {
         command: []const u8,
-        action: []const u8,
+        action: ActionID,
         required: bool,
     },
     concurrent: struct {
         command: []const u8,
-        action: []const u8
+        action: ActionID
     },
 };
 
@@ -44,14 +46,10 @@ pub fn deinit(self: *const @This()) void {
 
 pub fn fromFile(allocator: std.mem.Allocator, io: std.Io, path: []const u8) (std.mem.Allocator.Error || error{ InvalidConfig })!@This() { 
     const TomlConfig = struct {
-        general: struct {
-            default_action: ?[]const u8 = null,
-        } = .{ },
-        
         actions: ?toml.HashMap(struct {
             description: ?[]const u8,
             command: []const u8,
-            argument: ArgumentRequirement = .none,
+            argument: ergoop.ArgumentRequirement = .none,
         }),
 
         hooks: struct {
@@ -102,7 +100,7 @@ pub fn fromFile(allocator: std.mem.Allocator, io: std.Io, path: []const u8) (std
             const mod = action_map.map.get(id.*).?;
 
             const action: Action = .{
-                .id = try alloc.dupe(u8, id.*),
+                .id = ActionID.fromName(id.*),
                 .description = if (mod.description) |d| try alloc.dupe(u8, d) else null,
                 .command = try alloc.dupe(u8, mod.command),
                 .argument = mod.argument,
@@ -118,7 +116,7 @@ pub fn fromFile(allocator: std.mem.Allocator, io: std.Io, path: []const u8) (std
             const hook: Hook = .{
                 .pre = .{
                     .command = command,
-                    .action = try alloc.dupe(u8, action),
+                    .action = ActionID.fromName(action),
                     .required = pre.required,
                 }
             };
@@ -133,7 +131,7 @@ pub fn fromFile(allocator: std.mem.Allocator, io: std.Io, path: []const u8) (std
             const hook: Hook = .{
                 .concurrent = .{
                     .command = command,
-                    .action = try alloc.dupe(u8, action),
+                    .action = ActionID.fromName(action),
                 }
             };
 
@@ -148,7 +146,7 @@ pub fn fromFile(allocator: std.mem.Allocator, io: std.Io, path: []const u8) (std
         while(binding_iter.next()) |key| {
             try bindings.append(alloc, .{
                 .sequence = try alloc.dupe(u8, key.*),
-                .action = try alloc.dupe(u8, b.map.get(key.*).?)
+                .action = ActionID.fromName(b.map.get(key.*).?)
             });
         }
     }
@@ -158,7 +156,6 @@ pub fn fromFile(allocator: std.mem.Allocator, io: std.Io, path: []const u8) (std
         .actions = try actions.toOwnedSlice(alloc),
         .bindings = try bindings.toOwnedSlice(alloc),
         .hooks = try hooks.toOwnedSlice(alloc),
-        .default_action = if(result.value.general.default_action) |action| try alloc.dupe(u8, action) else null,
     };
 }
 
@@ -174,7 +171,7 @@ pub fn merge(allocator: std.mem.Allocator, left: *const @This(), right: *const @
     for(right.actions) |a| {
          // Dupe so we own the module
         const action: Action = .{
-            .id = try alloc.dupe(u8, a.id),
+            .id = a.id,
             .description = if(a.description) |d| try alloc.dupe(u8, d) else null,
             .command = try alloc.dupe(u8, a.command),
             .argument = a.argument
@@ -186,11 +183,11 @@ pub fn merge(allocator: std.mem.Allocator, left: *const @This(), right: *const @
     // Only add left actions if ID isn't present yet
     outer: for(left.actions) |a| {
        
-        for(actions.items) |a2| if(std.mem.eql(u8, a2.id, a.id)) continue :outer;
+        for(actions.items) |a2| if(a2.id == a.id) continue :outer;
         
         // Dupe so we own the module
         const action: Action = .{
-            .id = try alloc.dupe(u8, a.id),
+            .id = a.id,
             .description = if(a.description) |d| try alloc.dupe(u8, d) else null,
             .command = try alloc.dupe(u8, a.command),
             .argument = a.argument
@@ -206,7 +203,7 @@ pub fn merge(allocator: std.mem.Allocator, left: *const @This(), right: *const @
     for(right.bindings) |b| {
         const binding: Binding = .{
             .sequence = try alloc.dupe(u8, b.sequence),
-            .action = try alloc.dupe(u8, b.action),
+            .action = b.action,
         };
         
         try bindings.append(alloc, binding);
@@ -218,13 +215,11 @@ pub fn merge(allocator: std.mem.Allocator, left: *const @This(), right: *const @
 
         const binding: Binding = .{
             .sequence = try alloc.dupe(u8, b.sequence),
-            .action = try alloc.dupe(u8, b.action),
+            .action = b.action,
         };
 
         try bindings.append(alloc, binding);
     }
-
-    
 
     // Combine all hooks while duping to claim string ownership
     const hooks = try alloc.alloc(Hook, left.hooks.len + right.hooks.len);
@@ -233,14 +228,14 @@ pub fn merge(allocator: std.mem.Allocator, left: *const @This(), right: *const @
             .pre => |pre| .{
                 .pre = .{
                     .command = try alloc.dupe(u8, pre.command),
-                    .action = try alloc.dupe(u8, pre.action),
+                    .action = pre.action,
                     .required = pre.required,
                 }
             },
             .concurrent => |conc| .{
                 .concurrent = .{
                     .command = try alloc.dupe(u8, conc.command),
-                    .action = try alloc.dupe(u8, conc.action),
+                    .action = conc.action,
                 }
             },
         };
@@ -251,14 +246,14 @@ pub fn merge(allocator: std.mem.Allocator, left: *const @This(), right: *const @
             .pre => |pre| .{
                 .pre = .{
                     .command = try alloc.dupe(u8, pre.command),
-                    .action = try alloc.dupe(u8, pre.action),
+                    .action = pre.action,
                     .required = pre.required,
                 }
             },
             .concurrent => |conc| .{
                 .concurrent = .{
                     .command = try alloc.dupe(u8, conc.command),
-                    .action = try alloc.dupe(u8, conc.action),
+                    .action = conc.action,
                 }
             },
         };
@@ -270,7 +265,5 @@ pub fn merge(allocator: std.mem.Allocator, left: *const @This(), right: *const @
         .actions = try actions.toOwnedSlice(alloc),
         .bindings = try bindings.toOwnedSlice(alloc),
         .hooks = hooks,
-        .default_action = if((right.default_action) orelse left.default_action) |m| try alloc.dupe(u8, m) else null,
-        
     };
 }

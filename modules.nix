@@ -14,18 +14,6 @@
 			};
 
 			settings = {
-				general = {
-					default_module = lib.mkOption {
-						type = lib.types.nullOr lib.types.str;
-						default = null;
-					};
-
-					default_ctrl_module = lib.mkOption {
-						type = lib.types.nullOr lib.types.str;
-						default = null;
-					};
-				};
-
 				modules = lib.mkOption {
 					type = lib.types.attrsOf (lib.types.submodule {
 						options = {

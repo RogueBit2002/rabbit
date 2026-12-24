@@ -1,7 +1,3 @@
-[general]
-# Default modules are optional
-default_action = "fsel-app"
-
 # Example on optional arguments
 [actions.fsel-app]
 command = "fsel $([ -n \"$1\" ] && echo \"--program $1\")"
@@ -35,3 +31,4 @@ gg = "web-search"
 app = "fsel-app"
 wf = "wifi-manager"
 am = "audio-mixer"
+fake = "fake"
