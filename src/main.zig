@@ -79,10 +79,7 @@ pub fn main(init: std.process.Init) !void {
     const result = try ergoop.query(Config.ActionID, init.gpa, init.io, init.environ_map, real_operations); 
     defer if(result) |r| r.deinit(init.gpa);
 
-    if(result) |r|
-        std.debug.print("{}\n", .{ r })
-    else
-        return;
+    if(result == null) return;
 
     execute(init.gpa, init.io, &config, result.?.handle, result.?.argument) catch |err| {
         switch(err) {
