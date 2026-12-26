@@ -2,10 +2,13 @@ const std = @import("std");
 
 const toml = @import("toml");
 const clap = @import("clap");
-const ergoop = @import("ergoop");
+const ergo_ops = @import("ergo-ops");
 
 const Config = @import("config.zig");
 
+pub const std_options: std.Options = .{
+    .log_level = .err,
+};
 
 pub fn main(init: std.process.Init) !void {
    
@@ -51,9 +54,9 @@ pub fn main(init: std.process.Init) !void {
 
     defer config.deinit();
 
-    var operations_list: std.ArrayList(ergoop.Operation([]const u8)) = .empty;
-    defer operations_list.deinit(init.gpa);
-    const operations: []ergoop.Operation(Config.ActionID) = try init.gpa.alloc(ergoop.Operation(Config.ActionID), config.bindings.len);
+    //var operations_list: std.ArrayList(ergo_ops.Operation([]const u8)) = .empty;
+    //defer operations_list.deinit(init.gpa);
+    const operations = try init.gpa.alloc(ergo_ops.Operation(Config.ActionID), config.bindings.len);
     defer init.gpa.free(operations);
 
     var operation_count: usize = 0;
@@ -76,10 +79,10 @@ pub fn main(init: std.process.Init) !void {
     }
      
     const real_operations = operations[0..operation_count];
-    const result = try ergoop.query(Config.ActionID, init.gpa, init.io, init.environ_map, real_operations); 
+    const result = try ergo_ops.query(Config.ActionID, init.gpa, init.io, init.environ_map, real_operations); 
     defer if(result) |r| r.deinit(init.gpa);
 
-    if(result == null) return;
+    if(result == null) std.process.exit(1);
 
     execute(init.gpa, init.io, &config, result.?.handle, result.?.argument) catch |err| {
         switch(err) {

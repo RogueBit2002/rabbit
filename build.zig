@@ -7,7 +7,7 @@ pub fn build(b: *std.Build) void {
 
     const toml_mod = b.dependency("toml", .{ }).module("toml");
     const clap_mod = b.dependency("clap", .{ }).module("clap");
-    const ergoop_mod = b.dependency("ergoop", .{ }).module("ergoop");
+    const ergo_ops_mod = b.dependency("ergo_ops", .{ }).module("ergo-ops");
 
     const exe = b.addExecutable(.{
         .name = "rabbit",
@@ -18,7 +18,7 @@ pub fn build(b: *std.Build) void {
             .imports = &.{
                 .{ .name = "toml", .module = toml_mod },
                 .{ .name = "clap", .module = clap_mod },
-                .{ .name = "ergoop", .module = ergoop_mod },
+                .{ .name = "ergo-ops", .module = ergo_ops_mod },
             },
         }),
     });

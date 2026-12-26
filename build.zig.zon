@@ -12,9 +12,9 @@
             .url = "git+https://github.com/Hejsil/zig-clap?ref=0.13.0#16536116d63546662a96e7b8d6111334704206dc",
             .hash = "clap-0.13.0-oBajB4XpAQDFFwkiIozDJLhwuw9fNbXmKCDt9auWzzWr",
         },
-        .ergoop = .{
-            .url = "git+https://github.com/RogueBit2002/ergoop#ef33235ba4de83725ad7eea675d49cb81c566f52",
-            .hash = "ergoop-0.0.0-OPkM_bgoAACScodth-OGwJLd2NuKeRScoCvObuKLv3mr",
+        .ergo_ops = .{
+            .url = "git+https://github.com/RogueBit2002/ergo-ops#4f22a49958b23b95465c656bc7270703eb1ac677",
+            .hash = "ergo_ops-0.0.1-jDr4_ZgyAAB2lFFq6JQor39YaoMX-x5bgTGA3n7rfafE",
         },
     },
     .paths = .{

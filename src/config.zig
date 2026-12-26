@@ -1,6 +1,6 @@
 const std = @import("std");
 const toml = @import("toml");
-const ergoop = @import("ergoop");
+const ergo_ops = @import("ergo-ops");
 
 arena: std.heap.ArenaAllocator,
 actions: []const Action,
@@ -19,7 +19,7 @@ pub const Action = struct {
     id: ActionID,
     command: []const u8,
     description: ?[]const u8,
-    argument: ergoop.ArgumentRequirement,
+    argument: ergo_ops.ArgumentRequirement,
 };
 
 pub const Binding = struct {
@@ -49,7 +49,7 @@ pub fn fromFile(allocator: std.mem.Allocator, io: std.Io, path: []const u8) (std
         actions: ?toml.HashMap(struct {
             description: ?[]const u8,
             command: []const u8,
-            argument: ergoop.ArgumentRequirement = .none,
+            argument: ergo_ops.ArgumentRequirement = .none,
         }),
 
         hooks: struct {
