@@ -13,8 +13,8 @@
             .hash = "clap-0.13.0-oBajB4XpAQDFFwkiIozDJLhwuw9fNbXmKCDt9auWzzWr",
         },
         .ergo_ops = .{
-            .url = "git+https://github.com/RogueBit2002/ergo-ops#4f22a49958b23b95465c656bc7270703eb1ac677",
-            .hash = "ergo_ops-0.0.1-jDr4_ZgyAAB2lFFq6JQor39YaoMX-x5bgTGA3n7rfafE",
+            .url = "git+https://github.com/RogueBit2002/ergo-ops#f6d98d7f9d4741ef4180ca592334d5daa2ae3b94",
+            .hash = "ergo_ops-0.0.1-jDr4_fdGAADM4o3Wg1gXhhrBxx-QFpLgSPl7nky5MBzD",
         },
     },
     .paths = .{

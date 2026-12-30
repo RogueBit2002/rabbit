@@ -71,7 +71,7 @@ pub fn main(init: std.process.Init) !void {
         };
         
         operations[operation_count] = .{
-            .handle = b.action,
+            .userdata = b.action,
             .sequence = b.sequence,
             .argument = action.argument
         };
@@ -79,12 +79,12 @@ pub fn main(init: std.process.Init) !void {
     }
      
     const real_operations = operations[0..operation_count];
-    const result = try ergo_ops.query(Config.ActionID, init.gpa, init.io, init.environ_map, real_operations); 
+    const result = try ergo_ops.query(Config.ActionID, init.gpa, init.io, real_operations, null, "\u{f0907}", null); 
     defer if(result) |r| r.deinit(init.gpa);
 
     if(result == null) std.process.exit(1);
 
-    execute(init.gpa, init.io, &config, result.?.handle, result.?.argument) catch |err| {
+    execute(init.gpa, init.io, &config, result.?.userdata, result.?.argument) catch |err| {
         switch(err) {
             error.NotFound => { std.debug.print("No module found\n", .{}); },
             error.MissingArgument => { std.debug.print("Missing argument\n", .{}); },

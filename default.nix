@@ -24,7 +24,7 @@
 				zigDeps = zig.fetchDeps {
 					inherit (finalAttrs) pname version src;
 					fetchAll = true;
-					hash = "sha256-af2IxYOegvieUngpOdD/LKS3j5a0sqrzPwBHgZDvUg8=";
+					hash = "sha256-eQeH2X5bXhnS4A0yTLSvyWjhnMamCMoXWOoxY/oj0PY=";
 				};
 
 				# Make dependencies available in Zig's package cache.
